@@ -1,0 +1,19 @@
+services:
+  - type: worker
+    name: coinbot
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: TG_TOKEN
+        sync: false
+      - key: TG_CHAT
+        sync: false
+      - key: DISCORD_WEBHOOK
+        sync: false
+      - key: CG_API_KEY
+        sync: false
+      - key: MIN_MCAP
+        value: "0"
+      - key: MIN_VOLUME
+        value: "0"
