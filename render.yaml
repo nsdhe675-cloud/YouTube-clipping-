@@ -1,19 +1,17 @@
 services:
   - type: worker
-    name: coinbot
+    name: demo-bot
     runtime: node
+    region: frankfurt
+    plan: starter
     buildCommand: npm install
-    startCommand: npm start
+    startCommand: node demo.js
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
     envVars:
       - key: TG_TOKEN
         sync: false
-      - key: TG_CHAT
-        sync: false
-      - key: DISCORD_WEBHOOK
-        sync: false
-      - key: CG_API_KEY
-        sync: false
-      - key: MIN_MCAP
-        value: "0"
-      - key: MIN_VOLUME
-        value: "0"
+      - key: DB_FILE
+        value: /data/demo.json
