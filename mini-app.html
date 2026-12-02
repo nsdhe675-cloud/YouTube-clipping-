@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Wallet Bot</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@walletconnect/ethereum-provider@2.17.0/dist/index.umd.js"></script>
+<style>
+  :root { --bg:#ffffff; --fg:#111111; --card:#f2f2f4; --accent:#2481cc; --muted:#6b6b73; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#17181b; --fg:#f2f2f2; --card:#24262b; --muted:#9a9aa5; } }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:20px; background:var(--tg-theme-bg-color,var(--bg)); color:var(--tg-theme-text-color,var(--fg)); font:16px/1.45 system-ui,sans-serif; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  p { margin:0 0 14px; color:var(--muted); }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin:14px 0; word-break:break-all; }
+  button, a.btn { display:block; width:100%; padding:14px; margin:10px 0; border:0; border-radius:12px; background:var(--tg-theme-button-color,var(--accent)); color:var(--tg-theme-button-text-color,#fff); font:600 16px system-ui,sans-serif; text-align:center; text-decoration:none; }
+  button.alt { background:var(--card); color:var(--fg); }
+  .hidden { display:none; }
+  .safe { font-size:14px; }
+</style>
+</head>
+<body>
+<h1>Connect your wallet</h1>
+<p class="safe">Read-only. This page only sees your public address. It never asks you to sign, send or approve anything, and it never needs your secret phrase.</p>
+
+<button id="connect">Connect MetaMask</button>
+
+<div id="wait" class="card hidden">
+  <div id="waitText">Tap the button below to open MetaMask and approve the connection.</div>
+  <a id="open" class="btn" href="#">Open MetaMask</a>
+  <button id="copy" class="alt">Copy connection link</button>
+</div>
+
+<div id="done" class="card hidden">
+  <div><b>Connected</b></div>
+  <div id="net"></div>
+  <div id="addr"></div>
+  <button id="disc" class="alt">Disconnect</button>
+</div>
+
+<div id="msg" class="card hidden"></div>
+
+<script>
+(function () {
+  var PROJECT_ID = "64a3c383bdf08b55f5e0ddc244fdcb5e";
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var provider = null, currentUri = "";
+  var NAMES = { 56: "BNB Chain", 1: "Ethereum", 97: "BNB Testnet" };
+
+  function show(id, on) { $(id).classList.toggle("hidden", !on); }
+  function msg(t) { $("msg").textContent = t; show("msg", !!t); }
+
+  function openLink(url) {
+    if (tg && tg.openLink) { tg.openLink(url); } else { window.open(url, "_blank"); }
+  }
+
+  function showConnected() {
+    var acc = provider.accounts && provider.accounts[0];
+    if (!acc) return;
+    show("wait", false); show("connect", false); show("done", true); msg("");
+    $("net").textContent = "Network: " + (NAMES[provider.chainId] || ("chain " + provider.chainId));
+    $("addr").textContent = acc;
+  }
+
+  async function init() {
+    var lib = window["@walletconnect/ethereum-provider"];
+    if (!lib || !lib.EthereumProvider) throw new Error("WalletConnect failed to load. Check your internet and reopen.");
+    provider = await lib.EthereumProvider.init({
+      projectId: PROJECT_ID,
+      chains: [56],
+      optionalChains: [1],
+      showQrModal: false,
+      metadata: { name: "My Wallet Bot", description: "Read-only wallet connect", url: location.origin, icons: [] }
+    });
+    provider.on("display_uri", function (uri) {
+      currentUri = uri;
+      $("open").href = "https://metamask.app.link/wc?uri=" + encodeURIComponent(uri);
+      show("wait", true);
+    });
+    provider.on("disconnect", function () { show("done", false); show("connect", true); });
+    provider.on("accountsChanged", showConnected);
+    provider.on("chainChanged", showConnected);
+  }
+
+  $("open").addEventListener("click", function (e) {
+    e.preventDefault(); openLink($("open").href);
+  });
+
+  $("copy").addEventListener("click", function () {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(currentUri).then(function () { msg("Link copied."); }, function () { msg("Could not copy."); });
+    }
+  });
+
+  $("connect").addEventListener("click", async function () {
+    msg("");
+    try {
+      if (!provider) await init();
+      if (provider.session) { showConnected(); return; }
+      $("connect").disabled = true;
+      await provider.connect();
+      showConnected();
+    } catch (err) {
+      msg("Could not connect: " + (err && err.message ? err.message : err));
+    } finally {
+      $("connect").disabled = false;
+    }
+  });
+
+  $("disc").addEventListener("click", async function () {
+    try { if (provider) await provider.disconnect(); } catch (e) {}
+    show("done", false); show("connect", true);
+  });
+})();
+</script>
+</body>
+</html>
