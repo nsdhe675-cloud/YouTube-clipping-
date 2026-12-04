@@ -96,6 +96,7 @@
     }
   });
 
+document.addEventListener("visibilitychange", function () { if (!document.hidden && provider && provider.session) { showConnected(); } });
   $("connect").addEventListener("click", async function () {
     msg("");
     try {
